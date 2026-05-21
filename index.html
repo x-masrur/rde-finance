@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Retro Drop Engine</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        /* CORE SETUP & STARK GLOBAL SYSTEM DESIGN */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Space Grotesk', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --bg-main: #EFEFEF;
+            --bg-card: #E5E5E5;
+            --text-dark: #111111;
+            --text-muted: #777777;
+            --accent-orange: #FF5A00;
+        }
+
+        html, body {
+            background-color: var(--bg-main);
+            color: var(--text-dark);
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            text-transform: lowercase;
+        }
+
+        /* MASTER VIEWPORT SYSTEM WITH NAV PADDING */
+        .screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            padding: calc(20px + env(safe-area-inset-top)) 24px calc(85px + env(safe-area-inset-bottom)) 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            z-index: 10;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease-in-out;
+        }
+
+        .screen.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* LOGIN PORTAL VIEW OVERRIDES */
+        #authScreen {
+            justify-content: center;
+            gap: 30px;
+            padding-bottom: 24px;
+        }
+
+        .auth-brand { text-align: center; }
+        .auth-brand h1 { font-size: 38px; font-weight: 700; letter-spacing: -1px; margin-bottom: 4px; }
+        .auth-brand p { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+
+        .auth-form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+            max-width: 320px;
+            margin: 0 auto;
+        }
+
+        .master-key-input {
+            width: 100%;
+            background-color: var(--bg-card);
+            border: 2px solid transparent;
+            border-radius: 16px;
+            padding: 16px;
+            font-size: 18px;
+            font-weight: 600;
+            text-align: center;
+            color: var(--text-dark);
+            text-transform: lowercase;
+            outline: none;
+        }
+        .master-key-input:focus { border-color: var(--text-dark); }
+        .master-key-input::placeholder { color: #A0A0A0; font-weight: 500; }
+
+        .btn-primary {
+            background-color: var(--text-dark);
+            color: #FFF;
+            border: none;
+            border-radius: 16px;
+            padding: 18px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .btn-primary:active { transform: scale(0.97); }
+        .btn-secondary { background: none; border: none; color: var(--text-muted); font-size: 12px; text-decoration: underline; cursor: pointer; margin-top: 8px; }
+
+        /* HEADER STATUS BAR BUILD */
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .profile-container { display: flex; align-items: center; gap: 12px; }
+        
+        .user-avatar-frame {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            object-fit: cover;
+            background-color: var(--bg-card);
+            border: 1px solid #ddd;
+        }
+
+        .stripe-avatar { width: 36px; height: 36px; border-radius: 8px; background-color: #DDD; image-rendering: pixelated; display: none; }
+
+        /* TRANSACTION DASHBOARD PANELS */
+        .hero-section { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; }
+        .big-number { font-size: 84px; font-weight: 700; line-height: 0.8; position: relative; display: inline-block; width: fit-content; letter-spacing: -2px; }
+        .big-number::after { content: ''; position: absolute; width: 8px; height: 8px; background-color: var(--accent-orange); border-radius: 50%; top: 12px; right: -14px; }
+
+        .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+        .btn-massive { height: 64px; border-radius: 20px; font-size: 15px; font-weight: 600; cursor: pointer; border: none; display: flex; align-items: center; justify-content: center; gap: 8px; transition: transform 0.1s; }
+        .btn-massive.dark { background-color: var(--text-dark); color: #FFF; }
+        .btn-massive.light { background-color: var(--bg-card); color: var(--text-dark); }
+        .btn-massive:active { transform: scale(0.95); }
+
+        .ledger-box { background-color: var(--bg-card); border-radius: 20px; padding: 16px; flex-grow: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; margin-top: 20px; }
+        .ledger-title { font-size: 11px; color: var(--text-muted); font-weight: 600; border-bottom: 1px solid #CCCCCC; padding-bottom: 4px; }
+        .tx-row { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; padding: 4px 0; }
+        .tx-amount { font-weight: 700; font-size: 15px; color: var(--accent-orange); }
+        .tx-amount.out { color: var(--text-dark); }
+
+        /* PROFILE CONFIGURATION BLOCK SETUP */
+        .settings-view-card {
+            background: var(--bg-card);
+            border-radius: 24px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            width: 100%;
+            margin-top: 20px;
+            flex-grow: 1;
+        }
+
+        .avatar-upload-trigger {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            background: #D5D5D5;
+            margin: 0 auto;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: var(--text-muted);
+            font-weight: 600;
+            overflow: hidden;
+            border: 2px dashed #999;
+        }
+
+        .avatar-upload-trigger img { width: 100%; height: 100%; object-fit: cover; }
+
+        /* FIXED BOTTOM NAVIGATION TAB ARCHITECTURE (WITH FONTAWESOME) */
+        .bottom-nav-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100vw;
+            height: calc(65px + env(safe-area-inset-bottom));
+            background-color: #FFFFFF;
+            border-top: 1px solid #E0E0E0;
+            display: none; /* Display is enabled only when logged in */
+            grid-template-columns: 1fr 1fr 1fr;
+            z-index: 99;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            gap: 4px;
+            transition: color 0.2s;
+        }
+
+        .nav-item.active {
+            color: var(--accent-orange);
+        }
+
+        .nav-icon { 
+            font-size: 20px; 
+        }
+
+        /* POPUP SYSTEM COMPONENT DESIGN */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.4); backdrop-filter: blur(5px); display: flex; justify-content: center; align-items: center; z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; padding: 24px; }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal-box { background-color: var(--bg-main); width: 100%; max-width: 340px; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 20px 40px rgba(0,0,0,0.2); }
+        .modal-title { font-size: 14px; font-weight: 600; color: var(--text-muted); border-bottom: 1px solid #ddd; padding-bottom: 8px; }
+        .modal-input { width: 100%; background-color: var(--bg-card); border: none; border-radius: 12px; padding: 16px; font-size: 16px; outline: none; font-weight: 600; }
+        .modal-actions { display: flex; gap: 8px; margin-top: 8px; }
+        .btn-modal { flex: 1; padding: 14px; border-radius: 12px; border: none; font-weight: 600; cursor: pointer; }
+        .btn-modal.cancel { background: var(--bg-card); color: var(--text-muted); }
+        .btn-modal.confirm { background: var(--text-dark); color: #fff; }
+    </style>
+</head>
+<body>
+
+    <div class="screen active" id="authScreen">
+        <div class="auth-brand">
+            <h1>airdrop.engine</h1>
+            <p>zero-fee peer micro-distribution platform</p>
+        </div>
+
+        <div class="auth-form-group" id="loginFormGroup">
+            <input type="text" class="master-key-input" id="loginHandleField" placeholder="handle (@rde.io)" autocomplete="off">
+            <input type="password" class="master-key-input" id="loginPasswordField" placeholder="password" autocomplete="off">
+            <button class="btn-primary" id="loginBtn">access vault</button>
+            <button class="btn-secondary" id="showRegisterBtn">create a new identity</button>
+        </div>
+
+        <div class="auth-form-group keygen-box" id="registerFormGroup" style="display:none; text-align: center; background: var(--bg-card); padding: 24px; border-radius: 24px;">
+            <p style="font-size: 12px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px;">create custom identity</p>
+            <input type="text" id="regHandleInput" class="master-key-input" placeholder="username" autocomplete="off">
+            
+            <p style="font-size: 12px; color: var(--text-muted); margin-top:12px; margin-bottom: 8px; font-weight: 600;">secure your account</p>
+            <input type="password" id="regPasswordInput" class="master-key-input" placeholder="create password" autocomplete="off">
+            
+            <button class="btn-primary" id="confirmRegBtn" style="margin-top: 16px;">register & login</button>
+            <button class="btn-secondary" id="showLoginBtn">return to login</button>
+        </div>
+    </div>
+
+    <div class="screen" id="appScreen">
+        <div class="status-bar">
+            <div class="profile-container">
+                <img class="user-avatar-frame global-avatar" src="" alt="" style="display:none;">
+                <canvas class="stripe-avatar" id="avatarCanvas" width="36" height="36"></canvas>
+                <div>
+                    <div style="font-size:14px; font-weight: 600; color: var(--text-dark);" class="global-name-label">user@rde.io</div>
+                    <div class="currentDateDisplay" style="font-size: 11px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="hero-section">
+            <span style="font-size: 12px; font-weight: 600; color: var(--text-muted);">vault balance</span>
+            <div>
+                <span class="big-number" id="balanceDisplay">0</span>
+                <span style="font-size: 22px; font-weight: 700; color: var(--text-muted); margin-left: 8px;">rde</span>
+            </div>
+        </div>
+
+        <div class="action-grid">
+            <button class="btn-massive dark" id="openSendModalBtn"><i class="fas fa-arrow-up"></i> send</button>
+            <button class="btn-massive light" id="openReceiveModalBtn"><i class="fas fa-arrow-down"></i> receive</button>
+        </div>
+
+        <div class="ledger-box">
+            <div class="ledger-title">transaction ledger</div>
+            <div id="ledgerRowsContainer"></div>
+        </div>
+
+        <div style="background: var(--bg-card); border-radius: 20px; padding: 16px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin-top: 12px;" id="faucetCard">
+            <span style="font-size: 13px; font-weight: 600; color: var(--text-muted);" id="faucetStatusText">claim daily asset allocation</span>
+            <div style="width: 8px; height: 8px; background: var(--accent-orange); border-radius: 50%;" id="faucetDot"></div>
+        </div>
+    </div>
+
+    <div class="screen" id="profileScreen">
+        <div class="status-bar">
+            <span style="font-weight: 600;">identity node profile</span>
+            <span class="currentDateDisplay"></span>
+        </div>
+
+        <div class="settings-view-card">
+            <p style="font-size: 12px; color: var(--text-muted); font-weight:600; text-align:center;">set identity card variables</p>
+            
+            <div class="avatar-upload-trigger" id="avatarUploadBox">
+                <span id="uploadPlaceholderText">add photo</span>
+                <img id="profileImageDisplay" src="" style="display:none;" />
+            </div>
+            <input type="file" id="hiddenFileInput" accept="image/*" style="display: none;">
+
+            <div>
+                <label style="font-size: 11px; font-weight: 600; color: var(--text-muted); display:block; margin-bottom:4px;">local meta name</label>
+                <input type="text" id="localNameInput" class="modal-input" placeholder="enter nickname" style="background:#D9D9D9;">
+            </div>
+
+            <button class="btn-primary" id="saveProfileBtn" style="margin-top:auto;">save configurations</button>
+        </div>
+    </div>
+
+    <div class="screen" id="settingsScreen">
+        <div class="status-bar">
+            <span style="font-weight: 600;">node control panel</span>
+            <span class="currentDateDisplay"></span>
+        </div>
+
+        <div class="settings-view-card" style="justify-content: flex-start; gap: 20px;">
+            <div>
+                <span style="font-size: 11px; color: var(--text-muted); display:block; margin-bottom:4px;">account clear system handle</span>
+                <p style="font-size: 16px; font-weight: 600;" class="global-name-label">---</p>
+            </div>
+            <hr style="border: none; border-top: 1px solid #CCC;">
+            <button class="btn-primary" id="logoutBtn" style="background: #cc2b2b; margin-top: auto;"><i class="fas fa-power-off"></i> terminate session</button>
+        </div>
+    </div>
+
+    <div class="bottom-nav-bar" id="bottomNavBar">
+        <div class="nav-item active" id="navAppBtn">
+            <i class="fas fa-layer-group nav-icon"></i><span>engine</span>
+        </div>
+        <div class="nav-item" id="navProfileBtn">
+            <i class="fas fa-user-astronaut nav-icon"></i><span>profile</span>
+        </div>
+        <div class="nav-item" id="navSettingsBtn">
+            <i class="fas fa-sliders-h nav-icon"></i><span>settings</span>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="sendModal">
+        <div class="modal-box">
+            <div class="modal-title">send tokens</div>
+            <input type="text" class="modal-input" id="sendTargetInput" placeholder="recipient@rde.io">
+            <input type="number" class="modal-input" id="sendAmountInput" placeholder="0">
+            <div class="modal-actions">
+                <button class="btn-modal cancel" id="cancelSendBtn">cancel</button>
+                <button class="btn-modal confirm" id="confirmSendBtn">confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="receiveModal">
+        <div class="modal-box" style="text-align: center;">
+            <div class="modal-title">receive tokens</div>
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">share your handle to settle incoming peer operations.</p>
+            <div style="background: #fff; padding: 24px; border-radius: 16px; font-size: 20px; font-weight: 700; border: 2px dashed #ccc; margin-top: 8px;" id="receiveHandleDisplay"></div>
+            <div class="modal-actions"><button class="btn-modal confirm" id="closeReceiveBtn">done</button></div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://aqvnvhiemyhmbkfosans.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_FZKu-DriU09xEVqWkqm4ew_dnmY3gsf';
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let currentUser = { handle: '', masterKey: '', balance: 0, history: [] };
+        let liveSubscriptionChannel = null;
+
+        // UI View Screens Matrix
+        const screens = {
+            auth: document.getElementById('authScreen'),
+            app: document.getElementById('appScreen'),
+            profile: document.getElementById('profileScreen'),
+            settings: document.getElementById('settingsScreen')
+        };
+
+        const balanceDisplay = document.getElementById('balanceDisplay');
+        const ledgerRowsContainer = document.getElementById('ledgerRowsContainer');
+        const faucetDot = document.getElementById('faucetDot');
+        const bottomNavBar = document.getElementById('bottomNavBar');
+
+        document.querySelectorAll('.currentDateDisplay').forEach(el => {
+            el.textContent = new Date().toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short' }).toLowerCase();
+        });
+
+        // ==========================================
+        // 🔄 REAL-TIME BALANCES DATABASES STREAMS
+        // ==========================================
+        function initRealtimeBalanceStream(userHandle) {
+            if (liveSubscriptionChannel) supabaseClient.removeChannel(liveSubscriptionChannel);
+            liveSubscriptionChannel = supabaseClient
+                .channel(`live-balance:${userHandle}`)
+                .on('postgres_changes', { event: 'UPDATE', filter: `handle=eq.${userHandle}`, schema: 'public', table: 'users' },
+                    (payload) => {
+                        if (payload.new && typeof payload.new.balance !== 'undefined') {
+                            currentUser.balance = payload.new.balance;
+                            balanceDisplay.textContent = currentUser.balance;
+                            syncTransactionLedgerLogs(); 
+                        }
+                    })
+                .subscribe();
+        }
+
+        async function syncTransactionLedgerLogs() {
+            const { data: txs } = await supabaseClient.from('transactions').select('*').or(`sender_handle.eq.${currentUser.handle},receiver_handle.eq.${currentUser.handle}`).order('created_at', { ascending: false });
+            if(txs) {
+                currentUser.history = txs.map(tx => ({
+                    type: tx.type,
+                    amount: tx.amount,
+                    direction: tx.receiver_handle === currentUser.handle ? 'in' : 'out'
+                }));
+                renderLedger();
+            }
+        }
+
+        // ==========================================
+        // LOCAL PROFILE (LOCAL STORAGE BASE PHOTO & NAME)
+        // ==========================================
+        const avatarUploadBox = document.getElementById('avatarUploadBox');
+        const hiddenFileInput = document.getElementById('hiddenFileInput');
+        const profileImageDisplay = document.getElementById('profileImageDisplay');
+        const uploadPlaceholderText = document.getElementById('uploadPlaceholderText');
+        const localNameInput = document.getElementById('localNameInput');
+
+        avatarUploadBox.onclick = () => hiddenFileInput.click();
+
+        hiddenFileInput.onchange = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    localStorage.setItem(`pfp:${currentUser.handle}`, event.target.result);
+                    renderLocalMetadata();
+                };
+                reader.readAsDataURL(file);
+            }
+        };
+
+        document.getElementById('saveProfileBtn').onclick = () => {
+            localStorage.setItem(`nick:${currentUser.handle}`, localNameInput.value.trim());
+            renderLocalMetadata();
+            alert("profile parameters successfully saved.");
+        };
+
+        function renderLocalMetadata() {
+            const storedPic = localStorage.getItem(`pfp:${currentUser.handle}`);
+            const storedNick = localStorage.getItem(`nick:${currentUser.handle}`);
+
+            document.querySelectorAll('.global-avatar').forEach(img => {
+                if (storedPic) {
+                    img.src = storedPic;
+                    img.style.display = 'block';
+                    document.getElementById('avatarCanvas').style.display = 'none';
+                    profileImageDisplay.src = storedPic;
+                    profileImageDisplay.style.display = 'block';
+                    uploadPlaceholderText.style.display = 'none';
+                } else {
+                    img.style.display = 'none';
+                    document.getElementById('avatarCanvas').style.display = 'block';
+                }
+            });
+
+            if(storedNick) {
+                document.querySelectorAll('.global-name-label').forEach(el => el.textContent = `${storedNick} (${currentUser.handle})`);
+                localNameInput.value = storedNick;
+            } else {
+                document.querySelectorAll('.global-name-label').forEach(el => el.textContent = currentUser.handle);
+            }
+        }
+
+        // ==========================================
+        // PASSWORD-PROTECTED REGISTRATION & LOGIN 
+        // ==========================================
+        // We still generate a random hidden key to satisfy your existing database primary key requirement
+        function generateHiddenUUID() {
+            return 'xxxx-xxxx-xxxx-xxxx'.replace(/[x]/g, () => (Math.random()*16|0).toString(16));
+        }
+
+        document.getElementById('showRegisterBtn').onclick = () => {
+            document.getElementById('loginFormGroup').style.display = 'none';
+            document.getElementById('registerFormGroup').style.display = 'block';
+        };
+
+        document.getElementById('showLoginBtn').onclick = () => {
+            document.getElementById('registerFormGroup').style.display = 'none';
+            document.getElementById('loginFormGroup').style.display = 'flex';
+        };
+
+        // NEW: Register with Password
+        document.getElementById('confirmRegBtn').onclick = async () => {
+            let rawHandle = document.getElementById('regHandleInput').value.trim().toLowerCase();
+            if(!rawHandle) return alert("please enter a username");
+            
+            const cleanHandle = rawHandle.includes('@') ? rawHandle : `${rawHandle}@rde.io`;
+            const rawPassword = document.getElementById('regPasswordInput').value;
+            
+            if(rawPassword.length < 4) return alert("password must be at least 4 characters");
+
+            // Check if handle exists
+            const { data: existing } = await supabaseClient.from('users').select('handle').eq('handle', cleanHandle).single();
+            if (existing) return alert("handle already taken!");
+
+            const hiddenKey = generateHiddenUUID();
+
+            // Insert into DB (Requires the new 'password' column!)
+            const { error } = await supabaseClient.from('users').insert([{ 
+                master_key: hiddenKey, 
+                handle: cleanHandle, 
+                password: rawPassword,
+                balance: 0 
+            }]);
+
+            if(error) return alert("Registration failed. Did you add the 'password' column in Supabase?");
+            
+            currentUser.handle = cleanHandle;
+            currentUser.balance = 0;
+            launchDashboard(hiddenKey);
+        };
+
+        // NEW: Login with Password
+        document.getElementById('loginBtn').onclick = async () => {
+            let rawHandle = document.getElementById('loginHandleField').value.trim().toLowerCase();
+            const cleanHandle = rawHandle.includes('@') ? rawHandle : `${rawHandle}@rde.io`;
+            const rawPassword = document.getElementById('loginPasswordField').value;
+
+            if(!rawHandle || !rawPassword) return alert("enter both handle and password.");
+
+            // Verify credentials
+            const { data, error } = await supabaseClient.from('users')
+                .select('*')
+                .eq('handle', cleanHandle)
+                .eq('password', rawPassword)
+                .single();
+
+            if (error || !data) return alert('incorrect handle or password.');
+            
+            currentUser.handle = data.handle;
+            currentUser.balance = data.balance;
+            
+            await syncTransactionLedgerLogs();
+            launchDashboard(data.master_key);
+        };
+
+        function launchDashboard(key) {
+            currentUser.masterKey = key;
+            balanceDisplay.textContent = currentUser.balance;
+            document.getElementById('receiveHandleDisplay').textContent = currentUser.handle;
+            
+            const canvas = document.getElementById('avatarCanvas');
+            const ctx = canvas.getContext('2d');
+            let val = 0; for(let i=0; i<currentUser.handle.length; i++) val += currentUser.handle.charCodeAt(i);
+            for (let x = 0; x < canvas.width; x += 4) {
+                let tint = Math.abs(Math.sin(val + x)) * 240;
+                ctx.fillStyle = ((x + val) % 3 === 0) ? 'var(--accent-orange)' : `rgb(${tint}, ${tint}, ${tint})`;
+                ctx.fillRect(x, 0, 4, canvas.height);
+            }
+
+            renderLocalMetadata();
+            initRealtimeBalanceStream(currentUser.handle);
+            
+            switchTab('app');
+            bottomNavBar.style.display = 'grid';
+        }
+
+        // ==========================================
+        // BOTTOM NAVIGATION TAB BAR CORE ENGINE
+        // ==========================================
+        function switchTab(targetTab) {
+            Object.keys(screens).forEach(tab => screens[tab].classList.remove('active'));
+            screens[targetTab].classList.add('active');
+
+            document.querySelectorAll('.nav-item').forEach(btn => btn.classList.remove('active'));
+            if(targetTab !== 'auth') {
+                document.getElementById(`nav${targetTab.charAt(0).toUpperCase() + targetTab.slice(1)}Btn`).classList.add('active');
+            }
+        }
+
+        document.getElementById('navAppBtn').onclick = () => switchTab('app');
+        document.getElementById('navProfileBtn').onclick = () => switchTab('profile');
+        document.getElementById('navSettingsBtn').onclick = () => switchTab('settings');
+        document.getElementById('logoutBtn').onclick = () => location.reload();
+
+        function renderLedger() {
+            ledgerRowsContainer.innerHTML = '';
+            if(currentUser.history.length === 0) {
+                ledgerRowsContainer.innerHTML = '<div style="font-size:12px; color:var(--text-muted); margin-top:10px;">no ledger items.</div>';
+                return;
+            }
+            currentUser.history.forEach(tx => {
+                const row = document.createElement('div');
+                row.className = 'tx-row';
+                row.innerHTML = `<span>${tx.type}</span> <span class="tx-amount ${tx.direction === 'out' ? 'out' : ''}">${tx.direction === 'in' ? '+' : '-'}${tx.amount}</span>`;
+                ledgerRowsContainer.appendChild(row);
+            });
+        }
+
+        // ==========================================
+        // FAUCET MINT DISTRIBUTION & TRANSFERS
+        // ==========================================
+        document.getElementById('faucetCard').onclick = async () => {
+            if(faucetDot.style.display !== 'none') {
+                const reward = 25;
+                currentUser.balance += reward;
+                balanceDisplay.textContent = currentUser.balance;
+                
+                await supabaseClient.from('users').update({ balance: currentUser.balance }).eq('master_key', currentUser.masterKey);
+                await supabaseClient.from('transactions').insert([{ sender_handle: 'system', receiver_handle: currentUser.handle, amount: reward, type: 'faucet distribution' }]);
+                
+                currentUser.history.unshift({ type: 'faucet distribution', amount: reward, direction: 'in' });
+                document.getElementById('faucetStatusText').textContent = "distribution depleted";
+                faucetDot.style.display = 'none';
+                renderLedger();
+            }
+        };
+
+        const sendModal = document.getElementById('sendModal');
+        const receiveModal = document.getElementById('receiveModal');
+
+        document.getElementById('openSendModalBtn').onclick = () => sendModal.classList.add('active');
+        document.getElementById('cancelSendBtn').onclick = () => sendModal.classList.remove('active');
+        document.getElementById('openReceiveModalBtn').onclick = () => receiveModal.classList.add('active');
+        document.getElementById('closeReceiveBtn').onclick = () => receiveModal.classList.remove('active');
+
+        document.getElementById('confirmSendBtn').onclick = async () => {
+            const target = document.getElementById('sendTargetInput').value.trim().toLowerCase();
+            const amount = parseInt(document.getElementById('sendAmountInput').value);
+
+            if(!target.endsWith('@rde.io') || target === currentUser.handle) return alert('invalid recipient handle.');
+            if(isNaN(amount) || amount <= 0 || amount > currentUser.balance) return alert('insufficient token balance.');
+
+            currentUser.balance -= amount;
+            balanceDisplay.textContent = currentUser.balance;
+            
+            await supabaseClient.from('users').update({ balance: currentUser.balance }).eq('master_key', currentUser.masterKey);
+            
+            const { data: recData } = await supabaseClient.from('users').select('balance').eq('handle', target).single();
+            if(recData) {
+                await supabaseClient.from('users').update({ balance: recData.balance + amount }).eq('handle', target);
+            }
+            
+            await supabaseClient.from('transactions').insert([{ sender_handle: currentUser.handle, receiver_handle: target, amount: amount, type: 'peer transfer' }]);
+            
+            currentUser.history.unshift({ type: `sent to ${target.split('@')[0]}`, amount: amount, direction: 'out' });
+            renderLedger();
+            sendModal.classList.remove('active');
+            document.getElementById('sendTargetInput').value = '';
+            document.getElementById('sendAmountInput').value = '';
+        };
+    </script>
+</body>
+</html>
